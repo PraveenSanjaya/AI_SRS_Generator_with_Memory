@@ -1,0 +1,99 @@
+{
+  "info": {
+    "name": "AI SRS Generator with Memory - API smoke",
+    "description": "End-to-end API flow against a running backend (mock AI/GitHub). Run: newman run tests/postman/srs.postman_collection.json --env-var baseUrl=http://localhost:8000",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:8000" }],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('healthy', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "Unauthenticated request is rejected",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401', () => pm.response.to.have.status(401));", "pm.test('error shape', () => pm.expect(pm.response.json().error.code).to.eql('unauthorized'));"] } }]
+    },
+    {
+      "name": "Sign in (local dev)",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/auth/dev-login",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\": \"newman-{{$randomInt}}@example.com\", \"name\": \"Newman\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('token', pm.response.json().token);"] } }]
+    },
+    {
+      "name": "Create project",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/projects",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+        "body": { "mode": "raw", "raw": "{\"name\": \"Newman project\", \"goals\": \"API smoke test\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('pid', pm.response.json().id);"] } }]
+    },
+    {
+      "name": "Paste notes (returns job id promptly)",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/projects/{{pid}}/sources/paste",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+        "body": { "mode": "raw", "raw": "{\"title\": \"Notes\", \"text\": \"Customers must be able to book a table online.\\nAdministrators must prevent double bookings.\\nCustomers can cancel a reservation but the cancellation deadline is not decided yet.\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('202 accepted', () => pm.response.to.have.status(202));", "pm.collectionVariables.set('jobId', pm.response.json().job.id);"] } }]
+    },
+    {
+      "name": "Job finished",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/jobs/{{jobId}}", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('job succeeded', () => pm.expect(pm.response.json().status).to.eql('succeeded'));"] } }]
+    },
+    {
+      "name": "List requirements",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/requirements", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const items = pm.response.json().items;", "pm.test('has requirements with evidence', () => { pm.expect(items.length).to.be.above(1); pm.expect(items.find(r => r.origin === 'source_statement').evidence.length).to.be.above(0); });", "pm.collectionVariables.set('rid', items.find(r => r.origin === 'source_statement').id);"] } }]
+    },
+    {
+      "name": "Approve requirement",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/projects/{{pid}}/requirements/{{rid}}/approve", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('approved', () => pm.expect(pm.response.json().status).to.eql('approved'));"] } }]
+    },
+    {
+      "name": "Clarification questions exist",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/clarifications", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('has unresolved questions', () => pm.expect(pm.response.json().unresolved).to.be.above(0));"] } }]
+    },
+    {
+      "name": "Generate SRS (job)",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/projects/{{pid}}/srs/generate", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" } },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('202', () => pm.response.to.have.status(202));", "pm.collectionVariables.set('srsJob', pm.response.json().id);"] } }]
+    },
+    {
+      "name": "SRS job result",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/jobs/{{srsJob}}", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "pm.test('succeeded', () => pm.expect(j.status).to.eql('succeeded'));", "pm.collectionVariables.set('vid', j.result.version_id);"] } }]
+    },
+    {
+      "name": "Export PDF",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/srs/versions/{{vid}}/export?format=pdf", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('pdf', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); });"] } }]
+    },
+    {
+      "name": "Another user cannot see the project",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.sendRequest({ url: pm.collectionVariables.get('baseUrl') + '/api/auth/dev-login', method: 'POST', header: {'Content-Type': 'application/json'}, body: { mode: 'raw', raw: JSON.stringify({ email: 'intruder-' + Date.now() + '@example.com' }) } }, (e, r) => pm.collectionVariables.set('token2', r.json().token));"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('404 for non-member', () => pm.response.to.have.status(404));"] } }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/requirements", "header": [{ "key": "Authorization", "value": "Bearer {{token2}}" }] }
+    },
+    {
+      "name": "Issue creation requires confirmation",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/projects/{{pid}}/integrations/github/issues",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"requirement_ids\": [\"{{rid}}\"], \"repository\": \"acme/app\", \"confirm\": false}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 confirmation_required', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('confirmation_required'); });"] } }]
+    }
+  ]
+}
