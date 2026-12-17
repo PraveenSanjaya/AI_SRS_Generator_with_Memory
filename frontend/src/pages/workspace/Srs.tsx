@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { Badge, EmptyState, ErrorBanner, LoadState, Section, StatusBadge, TextInput } from "../../components/ui";
+import { Badge, EmptyState, ErrorBanner, Field, LoadState, Section, StatusBadge, TextInput } from "../../components/ui";
 import { api, download, waitForJob } from "../../lib/api";
 import { useAction, useLoad } from "../../lib/hooks";
 import type { SrsVersion, SrsVersionSummary } from "../../lib/types";
@@ -11,12 +11,13 @@ interface Cmp { sections: { key: string; title: string; state: string; diff: str
 
 export function VersionSelect({ versions, value, onChange, label }: { versions: SrsVersionSummary[]; value: string; onChange: (id: string) => void; label: string }) {
   return (
-    <label className="text-sm font-medium">
-      {label}
-      <select className="input mt-1" value={value} onChange={(e) => onChange(e.target.value)}>
-        {versions.map((v) => <option key={v.id} value={v.id}>v{v.version} — {v.status}{v.change_note ? ` — ${v.change_note}` : ""}</option>)}
-      </select>
-    </label>
+    <Field label={label}>
+      {(id) => (
+        <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+          {versions.map((v) => <option key={v.id} value={v.id}>v{v.version} — {v.status}{v.change_note ? ` — ${v.change_note}` : ""}</option>)}
+        </select>
+      )}
+    </Field>
   );
 }
 
@@ -101,12 +102,12 @@ export default function Srs({ pid, role, canEdit }: WsProps) {
               </div>
               {cmpAct.error && <ErrorBanner message={cmpAct.error} />}
               {cmp && (
-                <div className="card space-y-2" aria-label="Version comparison">
+                <section className="card space-y-2" aria-label="Version comparison">
                   <h3 className="font-semibold">Differences</h3>
                   {cmp.sections.filter((s) => s.state !== "same").length === 0 ? <p className="text-sm">No differences.</p> : cmp.sections.filter((s) => s.state !== "same").map((s) => (
                     <details key={s.key} open><summary className="cursor-pointer text-sm font-medium">{s.title} <Badge tone="amber">{s.state}</Badge></summary><pre className="overflow-x-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{s.diff}</pre></details>
                   ))}
-                </div>
+                </section>
               )}
               <LoadState state={ver}>
                 {(v) => v && (

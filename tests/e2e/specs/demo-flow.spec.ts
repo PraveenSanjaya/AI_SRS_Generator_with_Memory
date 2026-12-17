@@ -63,7 +63,7 @@ test("full workflow: project -> notes -> clarify -> approve -> SRS -> export -> 
   await page.getByRole("button", { name: /Save as new version/ }).click();
   await expect(page.getByLabel("Version", { exact: true })).toContainText("v2");
   await page.getByRole("button", { name: "Compare" }).click();
-  await expect(page.getByLabel("Version comparison")).toContainText("Hand-edited scope");
+  await expect(page.getByRole("region", { name: "Version comparison" })).toContainText("Hand-edited scope");
 
   // 8. export DOCX and PDF
   for (const [label, ext] of [["Export DOCX", "docx"], ["Export PDF", "pdf"]] as const) {
