@@ -73,9 +73,10 @@ export default function Srs({ pid, role, canEdit }: WsProps) {
   const exportAs = async (fmt: "docx" | "pdf") => {
     await exp.run(() => download(`/api/projects/${pid}/srs/versions/${versionId}/export?format=${fmt}`, `SRS_v${ver.data?.version}.${fmt}`));
   };
-  const compare = async () => {
-    if (!doc || !ver.data || !cmpTo) return;
-    const other = versions.find((v) => v.id === cmpTo);
+  const compare = async (targetId?: string) => {
+    const cmpId = targetId ?? cmpTo;
+    if (!doc || !ver.data || !cmpId) return;
+    const other = versions.find((v) => v.id === cmpId);
     if (!other) return;
     const r = await cmpAct.run(() => api.get<Cmp>(`/api/projects/${pid}/srs/${doc.id}/compare?from=${Math.min(other.version, ver.data!.version)}&to=${Math.max(other.version, ver.data!.version)}`));
     if (r) setCmp(r);
@@ -94,7 +95,7 @@ export default function Srs({ pid, role, canEdit }: WsProps) {
                 {versions.length > 1 && (
                   <div className="flex items-end gap-2">
                     <VersionSelect versions={versions.filter((v) => v.id !== versionId)} value={cmpTo || versions.find((v) => v.id !== versionId)?.id || ""} onChange={setCmpTo} label="Compare with" />
-                    <button className="btn-secondary" disabled={cmpAct.busy} onClick={() => { if (!cmpTo) setCmpTo(versions.find((v) => v.id !== versionId)?.id ?? ""); void compare(); }}>Compare</button>
+                    <button className="btn-secondary" disabled={cmpAct.busy} onClick={() => { const target = cmpTo || versions.find((v) => v.id !== versionId)?.id || ""; if (!cmpTo && target) setCmpTo(target); void compare(target); }}>Compare</button>
                   </div>
                 )}
               </div>

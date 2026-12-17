@@ -11,7 +11,7 @@ async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
 }
 
 test("full workflow: project -> notes -> clarify -> approve -> SRS -> export -> reload -> isolation -> issues", async ({ page, browser, request }) => {
