@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Badge, EmptyState, ErrorBanner, LoadState, Section, StatusBadge, TextInput } from "../../components/ui";
 import { api, download, waitForJob } from "../../lib/api";
@@ -36,7 +36,7 @@ export default function Srs({ pid, role, canEdit }: WsProps) {
   const cmpAct = useAction();
 
   const doc = docs.data?.items[0];
-  const versions = doc?.versions ?? [];
+  const versions = useMemo(() => doc?.versions ?? [], [doc?.versions]);
   useEffect(() => {
     if (versions.length && !versions.some((v) => v.id === versionId)) setVersionId(versions[0].id);
   }, [versions, versionId]);

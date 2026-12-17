@@ -2,7 +2,8 @@
 __pycache__/
 *.pyc
 *.db
-storage/
+/storage/
+/backend/storage/
 .env
 node_modules/
 dist/
