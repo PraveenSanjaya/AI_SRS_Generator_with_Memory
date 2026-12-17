@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "apiImage": { "value": "<registry>.azurecr.io/srs-api:1.0.0" },
+    "webImage": { "value": "<registry>.azurecr.io/srs-web:1.0.0" },
+    "postgresAdminPassword": { "value": "<generate-and-store-securely>" },
+    "jwtSecret": { "value": "<64+ random characters>" },
+    "oidcIssuer": { "value": "https://login.example.com/tenant/v2.0" },
+    "oidcClientId": { "value": "<client-id>" },
+    "oidcClientSecret": { "value": "<client-secret>" },
+    "frontendOrigin": { "value": "https://<web-fqdn>" }
+  }
+}
