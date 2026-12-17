@@ -46,7 +46,7 @@
     {
       "name": "Job finished",
       "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/jobs/{{jobId}}", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('job succeeded', () => pm.expect(pm.response.json().status).to.eql('succeeded'));"] } }]
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "const tries = Number(pm.collectionVariables.get('jobTries') || 0);", "if ((j.status === 'queued' || j.status === 'running') && tries < 20) {", "  pm.collectionVariables.set('jobTries', String(tries + 1));", "  postman.setNextRequest('Job finished');", "  setTimeout(() => {}, 300);", "} else {", "  pm.collectionVariables.unset('jobTries');", "  pm.test('job succeeded', () => pm.expect(j.status).to.eql('succeeded'));", "}"] } }]
     },
     {
       "name": "List requirements",
@@ -71,7 +71,7 @@
     {
       "name": "SRS job result",
       "request": { "method": "GET", "url": "{{baseUrl}}/api/projects/{{pid}}/jobs/{{srsJob}}", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "pm.test('succeeded', () => pm.expect(j.status).to.eql('succeeded'));", "pm.collectionVariables.set('vid', j.result.version_id);"] } }]
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "const tries = Number(pm.collectionVariables.get('srsJobTries') || 0);", "if ((j.status === 'queued' || j.status === 'running') && tries < 20) {", "  pm.collectionVariables.set('srsJobTries', String(tries + 1));", "  postman.setNextRequest('SRS job result');", "  setTimeout(() => {}, 300);", "} else {", "  pm.collectionVariables.unset('srsJobTries');", "  pm.test('succeeded', () => pm.expect(j.status).to.eql('succeeded'));", "  pm.collectionVariables.set('vid', j.result.version_id);", "}"] } }]
     },
     {
       "name": "Export PDF",
