@@ -1,0 +1,44 @@
+# Local stack: frontend, API, worker, PostgreSQL+pgvector, Redis. Mock AI by default (no paid credentials).
+x-app-env: &app-env
+  APP_ENV: development
+  DATABASE_URL: postgresql+psycopg://srs:srs@db:5432/srs
+  REDIS_URL: redis://redis:6379/0
+  JOB_EXECUTION: celery
+  AUTH_MODE: local
+  AI_PROVIDER: ${AI_PROVIDER:-mock}
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-mock}
+  AI_API_KEY: ${AI_API_KEY:-}
+  GITHUB_MODE: ${GITHUB_MODE:-mock}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+  STORAGE_LOCAL_DIR: /data/storage
+  CORS_ORIGINS: http://localhost:5173,http://localhost:8080
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_USER: srs, POSTGRES_PASSWORD: srs, POSTGRES_DB: srs }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U srs"], interval: 5s, timeout: 3s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+  api:
+    build: ./backend
+    environment: *app-env
+    volumes: [files:/data/storage]
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+  worker:
+    build: ./backend
+    command: celery -A app.tasks.worker.celery_app worker --loglevel=INFO --concurrency=2
+    environment: *app-env
+    volumes: [files:/data/storage]
+    healthcheck: { test: ["CMD-SHELL", "celery -A app.tasks.worker.celery_app inspect ping -d celery@$$HOSTNAME || exit 1"], interval: 20s, timeout: 10s, retries: 5, start_period: 20s }
+    depends_on: { api: { condition: service_healthy }, redis: { condition: service_healthy } }
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes: { pgdata: {}, redisdata: {}, files: {} }
