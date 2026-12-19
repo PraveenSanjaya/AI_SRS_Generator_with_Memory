@@ -6,11 +6,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents import QualityAssuranceAgent
 from app.api import serializers as ser
 from app.db import get_db
 from app.deps import Access, editor, viewer
 from app.errors import AppError, BadRequest, NotFound
-from app.exports.renderers import render_docx, render_pdf
+from app.exports.renderers import render_docx, render_markdown, render_pdf
 from app.models import Project, SrsDocument, SrsVersion
 from app.services import jobs as jobsvc
 from app.services import srs as srssvc
@@ -107,8 +108,23 @@ def approve(vid: uuid.UUID, body: ApproveIn, a: Access = Depends(editor), db: Se
     return ser.srs_version(v)
 
 
+@router.post("/versions/{vid}/review")
+def review_version(vid: uuid.UUID, a: Access = Depends(viewer), db: Session = Depends(get_db)) -> dict:
+    v = _ver(db, a, vid)
+    res = QualityAssuranceAgent().run(db, a.pid, v)
+    return {"agent": res.agent, **res.data}
+
+
+@router.post("/versions/{vid}/sections/{section_key}/regenerate", status_code=201)
+def regenerate_section(vid: uuid.UUID, section_key: str, a: Access = Depends(editor), db: Session = Depends(get_db)) -> dict:
+    v = _ver(db, a, vid)
+    new_ver = srssvc.regenerate_section(db, v, section_key, a.user.id)
+    db.commit()
+    return ser.srs_version(new_ver)
+
+
 @router.get("/versions/{vid}/export")
-def export(vid: uuid.UUID, format: str = Query(pattern="^(docx|pdf)$"), a: Access = Depends(viewer),
+def export(vid: uuid.UUID, format: str = Query(pattern="^(docx|pdf|md)$"), a: Access = Depends(viewer),
            db: Session = Depends(get_db)) -> Response:
     v = _ver(db, a, vid)
     project = db.get(Project, a.pid)
@@ -117,6 +133,9 @@ def export(vid: uuid.UUID, format: str = Query(pattern="^(docx|pdf)$"), a: Acces
     if format == "docx":
         data = render_docx(*args)
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    elif format == "md":
+        data = render_markdown(*args)
+        mime = "text/markdown; charset=utf-8"
     else:
         data = render_pdf(*args)
         mime = "application/pdf"
