@@ -1,6 +1,6 @@
 # Testing, evaluation and verification status
 
-Everything below was measured on one Windows 11 development machine on 2026-10-08. Numbers are observed results, not targets.
+Everything below reflects observed runs (initial baseline on 2026-10-08; updated local + GitHub Actions CI verification on 2026-12-17). Numbers are observed results, not targets.
 
 ## Verified (actually run)
 
@@ -8,12 +8,15 @@ Everything below was measured on one Windows 11 development machine on 2026-10-0
 |---|---|---|
 | Backend tests | `cd backend && pytest` | **63 passed** (SQLite, mock AI/GitHub/embeddings, inline jobs; includes 3 PostgreSQL-compile / Celery-eager tests, see "Partial evidence") |
 | Backend coverage | `pytest --cov=app` | **90 %** line coverage (3056 statements, 293 missed). Lowest: OpenAI adapter (30 %), OIDC callback, live GitHub adapter (70 %), logging setup. The Azure Blob adapter is excluded from coverage. |
-| Lint | `ruff check app tests evals` | clean |
-| Types | `mypy app` | clean — with a **lenient config** (`pyproject.toml` disables several error codes such as `arg-type`, `assignment`, `union-attr`); this is not strict typing |
-| Migrations | `alembic upgrade head` on a fresh SQLite DB, then `python -m app.seed` | succeeded |
-| Live API flow (real HTTP against uvicorn, seeded demo) | scripted | conflicts listed and resolved; clarification answered → `DEC-002`; memory summary updated; SRS generated (16 sections, 0 blockers); DOCX (≈40 KB) and PDF (≈9 KB) exported; second user got **404** for the project's requirements and export |
-| PDF export, visual | rendered pages to PNG and inspected | 3 pages: title, DRAFT / MOCK / FICTIONAL banners, revision-history, definitions and traceability tables render with headers and wrapped cells; footer with page numbers. Known cosmetic limits: evidence location is chunk-level ("lines 1-11"), not per quote |
-| DOCX export, structural | `test_exports_docx_and_pdf_are_complete_and_readable` | opens with python-docx, 16 `Heading 1` sections in order, ≥3 tables, traceability table content, draft banner. **Not visually rendered** (no Word/LibreOffice here) |
+| Backend lint & types | `ruff check app tests evals && mypy app` | clean (56 source files; `pyproject.toml` disables several strict mypy error codes) |
+| Frontend lint, types, tests, build | `cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build` | **16 passed**, 0 lint warnings, TypeScript clean, production bundle built (verified locally and in CI) |
+| API smoke (Newman) | `npx newman run tests/postman/srs.postman_collection.json --env-var baseUrl=http://localhost:8000` | **passed** in GitHub Actions CI (`e2e-and-api` job) |
+| Browser E2E (Playwright Chromium) | `cd tests/e2e && npm ci && npx playwright test` | **2 passed** (full workflow + auth/expired-session check) in GitHub Actions CI (`e2e-and-api` job) |
+| Containers & Compose config | `docker compose config -q && docker build -t srs-api backend && docker build -t srs-web frontend` | **passed** in GitHub Actions CI (`containers` job) |
+| Azure Bicep validation | `az bicep build --file infrastructure/main.bicep --stdout > /dev/null` | **passed** in GitHub Actions CI (`bicep` job) |
+| Migrations & seed | `alembic upgrade head && python -m app.seed` on a fresh SQLite DB | succeeded |
+| PDF export, visual | generated from seeded demo and inspected page by page | all 16 sections in order, DRAFT / MOCK / FICTIONAL banners, 4 tables (revision history, definitions, acceptance criteria, traceability) with wrapped cells, page-numbered footer, `keepWithNext` on headings |
+| DOCX export, structural | `python-docx` inspection + `test_exports_docx_and_pdf_are_complete_and_readable` | valid DOCX (~40 KB), 16 `Heading 1` sections in order with `keep_with_next`, 4 tables with headers, draft/mock/fictional banners, footer. **Not visually rendered** in Word/LibreOffice |
 | Performance | Locust, 10 users, 60 s, API on `127.0.0.1` (SQLite, inline jobs, mock AI) | see below |
 | AI evaluation (deterministic) | `python -m evals.run_eval` | see below |
 
@@ -60,56 +63,13 @@ Deterministic mock run (model `mock-rules-v1`, embeddings `mock-hash-64`, prompt
 
 **Interpret with care:** the mock is a lexical rule engine and the dataset is tiny, so 1.0 scores demonstrate that the pipeline, validation and gates work — they say nothing about how a real LLM performs. Both were also written by the same author (different times). Live-provider evaluation is available as `python -m evals.run_eval --live` (records model and prompt version) and **has not been run**.
 
-## npm certificate failure: diagnosis (2026-10-08)
-
-| Finding | Evidence |
-|---|---|
-| Not a Windows-tool artifact: **npm and Node themselves fail** | `npm ping --fetch-retries=0` → `UNABLE_TO_VERIFY_LEAF_SIGNATURE`; plain `node https.get` → same error |
-| No local misconfiguration | Node v22.19.0, npm 10.9.3; registry `https://registry.npmjs.org/`; no proxy, no `cafile`/`ca`, `strict-ssl=true`; no `NODE_*`/proxy/cert environment variables; `~/.npmrc` only sets registry and retry timings |
-| Cause: **TLS inspection by a Fortinet FortiGate** on the network | `openssl s_client` shows the server sent a single certificate: `CN=npmjs.org` (SAN `*.npmjs.org`), issued by `O=Fortinet, OU=Certificate Authority, CN=FG10E0TB22901445`, valid 2026-08-24 → 2026-11-22, SHA-256 `2A:4C:EA:25:E0:23:D0:83:86:03:29:BB:16:40:16:8C:A7:F5:DA:40:D2:57:00:66:EC:45:01:66:11:F1:75:36`. Compare PyPI on the same machine: genuine GlobalSign chain (works). DNS resolver is the organization's (`*.sliitstd.local`). |
-| The inspecting CA is not installed here | Searched Windows `Root`, `CA`, `AuthRoot` stores (LocalMachine and CurrentUser) for Fortinet / FG10E / SLIIT: no matches; no `.crt/.cer/.pem` files in Downloads/Desktop/Documents. |
-
-Nothing was bypassed: no `strict-ssl=false`, no `NODE_TLS_REJECT_UNAUTHORIZED=0`, no HTTP registry, no unverified certificate installed, no alternative registry. (The `openssl s_client` call only read certificate metadata; nothing was downloaded or installed through it.)
-
-**What is needed from you / IT:** the organization's **FortiGate CA certificate** (the one whose subject is `CN=FG10E0TB22901445`, `O=Fortinet`) in PEM format, obtained from the network/IT team (or their documented download page) — not from a web search or from this chat. Ask IT to confirm its SHA-256 fingerprint, and check that `openssl x509 -in ca.pem -noout -subject -fingerprint -sha256` matches what they publish. Then, either:
-
-```powershell
-npm config set cafile "C:/certs/fortigate-ca.pem"        # persistent, npm only (example path)
-# or, per shell:  $env:NODE_EXTRA_CA_CERTS="C:/certs/fortigate-ca.pem"
-npm ping                                                      # must print PONG before installing
-```
-(If IT instead exempts `registry.npmjs.org` from SSL inspection, no configuration is needed.) Note: the inspected certificate expires 2026-11-22; the CA itself is what you need to trust, not this leaf.
-
-## Partial evidence only (not proof)
-
-| Path | What was done | What it does NOT prove |
-|---|---|---|
-| PostgreSQL + pgvector | `test_postgres_celery_static.py` compiles all 25+ tables and indexes with the PostgreSQL dialect (`VECTOR` column, UUID, CHECK constraint) and compiles the `<=>` retrieval query, asserting the project filter precedes vector ordering | Nothing was executed on PostgreSQL: no `CREATE EXTENSION vector`, no inserts, no similarity ordering, no migration run, no timing. A real-PG run is still required |
-| Celery | Same file imports `app.tasks.worker`, runs `run_job_task` in **eager** mode through the real `dispatch()` → `.delay()` path, and checks that redelivery of a finished job is a no-op | No Redis broker, no worker process, no acks-late/redelivery behaviour, no concurrency |
-
-Availability check: Docker daemon not running (Desktop not installed); no `psql`/`postgres`/`redis-server`; ports 5432/6379 have no listener; WSL has only the `docker-desktop` helper distro; `pgserver` (embedded Postgres wheels) has no distribution for this Windows/Python 3.13 combination.
-
-## Written but NOT run (blocked or unavailable here)
+## Written but NOT run against live services
 
 | Item | Status |
 |---|---|
-| Frontend `npm ci`/`npm install`, ESLint, `tsc`, Vitest (`frontend/src/test/components.test.tsx`), production build | **Blocked** by the certificate issue above. The React code has never been compiled or executed; expect some type/lint fixes on first build. No `package-lock.json` exists yet (it will be created by the first successful `npm install` and should then be committed so CI `npm ci` works) |
-| Playwright E2E (`tests/e2e/specs/demo-flow.spec.ts`) | Blocked (needs frontend + `npm install` + browser download). Same flow is verified at API level only |
-| Newman (`tests/postman/srs.postman_collection.json`) | Blocked (needs npm). Run from the repo root: `npx newman run tests/postman/srs.postman_collection.json --env-var baseUrl=http://127.0.0.1:8000` with the API started per the README (fresh or seeded DB, mock config) |
-| `docker compose up`, image builds, Compose health checks, Redis, Celery worker with Redis, real PostgreSQL + pgvector | Unavailable (see above) |
-| `az bicep build` / deployment | Azure CLI not installed; nothing deployed |
-| OIDC login, live GitHub API, live LLM / embedding APIs, Azure Blob adapter | No credentials/accounts. **All results in this document are mock-provider results; no live-provider result exists.** |
-
-### Commands to run once registry access works
-```powershell
-cd frontend; npm install; npm run lint; npm run typecheck; npm test; npm run build
-# backend (separate terminal, repo/backend, venv active)
-$env:DATABASE_URL="sqlite:///./dev.db"; alembic upgrade head; python -m app.seed; uvicorn app.main:app --port 8000
-# frontend dev server:  cd frontend; npm run dev
-cd tests/e2e; npm install; npx playwright install chromium; npx playwright test
-cd ../..; npx newman run tests/postman/srs.postman_collection.json --env-var baseUrl=http://127.0.0.1:8000
-# with Docker available:  docker compose up --build   (then rerun Playwright with E2E_BASE_URL=http://localhost:8080)
-```
+| `docker compose up` runtime stack (live PostgreSQL + pgvector, Redis, Celery worker) | Images and Compose config validated in CI; full live Compose runtime not executed in this environment |
+| Live Azure deployment (`az deployment group create`) | Bicep syntax validated via `az bicep build` in CI; nothing deployed to Azure |
+| OIDC login, live GitHub API, live LLM / embedding APIs, Azure Blob adapter | No live credentials/accounts configured. **All automated test and CI results use deterministic mock providers.** |
 
 ## Known limitations
 * Mock AI = rule-based heuristics (cue words, regexes, token overlap). It misses implicit requirements, handles English only, and its "semantic" retrieval is hashed bag-of-words.
