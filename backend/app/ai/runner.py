@@ -41,6 +41,7 @@ TASK_SCHEMA: dict[str, type[BaseModel]] = {
     "summarize_memory": S.MemorySummaryOutput,
     "generate_srs_narrative": S.SrsNarrative,
     "draft_issue": S.IssueDraft,
+    "chat_turn": S.ChatResponse,
 }
 TASK_INSTRUCTIONS = {
     "extract_requirements": "Extract candidate requirements stated or clearly implied in `chunks`. Each source_statement "
@@ -51,6 +52,7 @@ TASK_INSTRUCTIONS = {
     "summarize_memory": "Summarize only the approved facts supplied. Cite refs in square brackets.",
     "generate_srs_narrative": "Write the introduction, scope and perspective from the supplied snapshot only.",
     "draft_issue": "Draft a GitHub issue title and body for the requirement.",
+    "chat_turn": "Answer the user's request grounded strictly in the supplied project memory, approved requirements, open items, and retrieved evidence. Cite sources when quoting evidence.",
 }
 
 _llm: LLMProvider | None = None
