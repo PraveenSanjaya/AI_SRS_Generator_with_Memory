@@ -7,6 +7,7 @@ interface User {
   id: string;
   email: string;
   name: string;
+  has_password?: boolean;
 }
 interface AuthState {
   user: User | null;
@@ -14,6 +15,9 @@ interface AuthState {
   loading: boolean;
   notice: string | null;
   devLogin: (email: string, name: string) => Promise<void>;
+  passwordLogin: (email: string, password: string) => Promise<void>;
+  register: (email: string, name: string, password: string) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
 
@@ -56,13 +60,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(r.user);
     setNotice(null);
   }, []);
+
+  const passwordLogin = useCallback(async (email: string, password: string) => {
+    const r = await api.post<{ token: string; user: User }>("/api/auth/login", { email, password });
+    setToken(r.token);
+    setUser(r.user);
+    setNotice(null);
+  }, []);
+
+  const register = useCallback(async (email: string, name: string, password: string) => {
+    const r = await api.post<{ token: string; user: User }>("/api/auth/register", { email, name, password });
+    setToken(r.token);
+    setUser(r.user);
+    setNotice(null);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (getToken()) setUser(await api.get<User>("/api/me"));
+  }, []);
+
   const logout = useCallback(() => {
     clearToken();
     setUser(null);
     setNotice("You have been signed out.");
   }, []);
 
-  const value = useMemo(() => ({ user, config, loading, notice, devLogin, logout }), [user, config, loading, notice, devLogin, logout]);
+  const value = useMemo(
+    () => ({ user, config, loading, notice, devLogin, passwordLogin, register, refreshUser, logout }),
+    [user, config, loading, notice, devLogin, passwordLogin, register, refreshUser, logout],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
