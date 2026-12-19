@@ -224,3 +224,61 @@ class MockLLM:
             lines += ["### Source evidence"] + [f"- {e['source_title']} ({e['location']}): “{e['quote']}”" for e in p["evidence"]]
         return {"title": f"[{r['ref']}] {r['title']}"[:240], "body": "\n".join(lines),
                 "labels": ["requirement", r["type"].replace("_", "-"), f"priority-{r['priority']}"]}
+
+    # -- conversational AI (mock grounded response) -----------------------------------
+    def _chat_turn(self, p: dict) -> dict:
+        req_text = (p.get("request") or "").strip()
+        ql = req_text.lower()
+        decs = p.get("approved_decisions", [])
+        reqs = p.get("approved_requirements", [])
+        qs = p.get("open_questions", [])
+        conflicts = p.get("open_conflicts", [])
+        evidence = p.get("evidence", [])
+        citations = [
+            {"source_title": e["source"], "location": e["location"], "quote": e["text"][:220]}
+            for e in evidence[:3]
+        ]
+        parts: list[str] = []
+        if "conflict" in ql:
+            if conflicts:
+                parts.append(f"There are {len(conflicts)} open conflict(s): " + "; ".join(c["summary"] for c in conflicts[:3]))
+            else:
+                parts.append("There are no open conflicts in this project right now.")
+        elif "question" in ql or "clarif" in ql or "missing" in ql:
+            if qs:
+                parts.append(f"There are {len(qs)} open clarification question(s): " + "; ".join(q["question"] for q in qs[:3]))
+            else:
+                parts.append("All clarification questions have been answered.")
+        elif "decision" in ql or "memory" in ql or "rule" in ql:
+            if decs:
+                parts.append("Approved project decisions: " + "; ".join(f"[{d['ref']}] {d['statement']}" for d in decs[:4]))
+            else:
+                parts.append("No approved decisions are recorded yet.")
+        elif "requirement" in ql and not evidence:
+            if reqs:
+                parts.append(f"There are {len(reqs)} approved requirement(s): " + "; ".join(f"[{r['ref']}] {r['title']}" for r in reqs[:5]))
+            else:
+                parts.append("No requirements are approved yet. Add a source or use 'add requirement: ...' to draft one.")
+        else:
+            if evidence:
+                parts.append(f"Based on your project sources ({evidence[0]['source']}, {evidence[0]['location']}): {evidence[0]['text'][:280]}")
+            if decs:
+                parts.append("Relevant approved memory: " + "; ".join(f"[{d['ref']}] {d['statement']}" for d in decs[:2]))
+            elif reqs:
+                parts.append("Approved requirements: " + "; ".join(f"[{r['ref']}] {r['title']}" for r in reqs[:3]))
+            if not parts:
+                parts.append(
+                    "I don't have matching source passages or approved memory for that yet. "
+                    "Upload/paste project notes under Sources, or type 'add requirement: <text>' or 'decision: <text>'."
+                )
+
+        followups: list[str] = []
+        if conflicts:
+            followups.append("What conflicts are open?")
+        if qs:
+            followups.append("What clarification questions are open?")
+        if decs:
+            followups.append("Summarize approved decisions")
+        if not followups:
+            followups = ["Summarize approved requirements", "Add requirement: Users can export reports as CSV"]
+        return {"reply": "\n\n".join(parts), "citations": citations, "suggested_followups": followups[:3]}
