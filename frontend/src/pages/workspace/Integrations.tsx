@@ -48,6 +48,7 @@ export function IssuePreview({ drafts, repo, selectedCount, confirmed, onConfirm
 
 export default function Integrations({ pid, canEdit }: WsProps) {
   const cfg = useLoad(() => api.get<Cfg>(`/api/projects/${pid}/integrations/github`), [pid]);
+  const repos = useLoad(() => api.get<{ items: string[] }>(`/api/projects/${pid}/integrations/github/repos`), [pid]);
   const reqs = useLoad(() => api.get<{ items: Requirement[] }>(`/api/projects/${pid}/requirements?status=approved&limit=200`), [pid]);
   const [repo, setRepo] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -81,6 +82,16 @@ export default function Integrations({ pid, canEdit }: WsProps) {
                   <div className="min-w-[16rem] flex-1"><TextInput label="Repository (owner/name)" value={repo} onChange={setRepo} placeholder="acme/reservations" /></div>
                   <button className="btn-secondary" disabled={connect.busy || !repo.trim()} type="submit">Validate and save</button>
                 </form>
+              )}
+              {canEdit && repos.data && repos.data.items.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-slate-500">Quick select:</span>
+                  {repos.data.items.map((rname) => (
+                    <button key={rname} type="button" onClick={() => setRepo(rname)} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700">
+                      {rname}
+                    </button>
+                  ))}
+                </div>
               )}
               {connect.error && <ErrorBanner message={connect.error} />}
             </div>
