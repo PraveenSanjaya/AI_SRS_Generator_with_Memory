@@ -20,6 +20,7 @@ from app.models import (
     Message,
     Requirement,
 )
+from app.services import chat as chatsvc
 from app.services import clarifications as clarsvc
 from app.services import jobs as jobsvc
 from app.services import memory as memsvc
@@ -111,10 +112,24 @@ def reopen(qid: uuid.UUID, a: Access = Depends(editor), db: Session = Depends(ge
     return _qser(db, q)
 
 
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=5000)
+
+
 @router.get("/messages")
 def messages(limit: int = Query(30, ge=1, le=200), a: Access = Depends(viewer), db: Session = Depends(get_db)) -> dict:
     rows = db.scalars(select(Message).where(Message.project_id == a.pid).order_by(Message.created_at.desc()).limit(limit)).all()
     return {"items": [{"role": m.role, "content": m.content, "at": ser.iso(m.created_at)} for m in reversed(rows)]}
+
+
+@router.post("/chat")
+def chat_turn(body: ChatIn, a: Access = Depends(editor), db: Session = Depends(get_db)) -> dict:
+    try:
+        res = chatsvc.send_chat_message(db, a.pid, a.user.id, body.message)
+    except AIError as e:
+        raise AppError(503, "ai_unavailable", str(e)) from e
+    db.commit()
+    return res
 
 
 # --- memory & decisions -----------------------------------------------------------------------
