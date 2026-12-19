@@ -56,7 +56,8 @@ def render_docx(project_name: str, version: int, status: str, sections: list[dic
         r = p.add_run(line)
         r.bold, r.font.color.rgb = True, RGBColor(0xB4, 0x23, 0x18)
     for sec in sections:
-        doc.add_heading(sec["title"], 1)
+        h = doc.add_heading(sec["title"], 1)
+        h.paragraph_format.keep_with_next = True
         for b in parse(sec["content"]):
             _docx_block(doc, b)
     sect = doc.sections[0]
@@ -69,7 +70,8 @@ def render_docx(project_name: str, version: int, status: str, sections: list[dic
 
 def _docx_block(doc, b: Block) -> None:  # noqa: ANN001
     if b.kind == "h":
-        doc.add_heading(b.text, 2)
+        h = doc.add_heading(b.text, 2)
+        h.paragraph_format.keep_with_next = True
     elif b.kind == "p":
         _runs(doc.add_paragraph(), b.text)
     elif b.kind == "note":
@@ -100,8 +102,8 @@ def render_pdf(project_name: str, version: int, status: str, sections: list[dict
     ss = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=ss["BodyText"], fontSize=9.5, leading=13)
     cell = ParagraphStyle("cell", parent=body, fontSize=8.5, leading=11)
-    h1 = ParagraphStyle("h1", parent=ss["Heading1"], fontSize=15, spaceBefore=14, textColor=colors.HexColor("#1F3A5F"))
-    h2 = ParagraphStyle("h2", parent=ss["Heading3"], fontSize=11, spaceBefore=8)
+    h1 = ParagraphStyle("h1", parent=ss["Heading1"], fontSize=15, spaceBefore=14, textColor=colors.HexColor("#1F3A5F"), keepWithNext=True)
+    h2 = ParagraphStyle("h2", parent=ss["Heading3"], fontSize=11, spaceBefore=8, keepWithNext=True)
     warn = ParagraphStyle("warn", parent=body, textColor=colors.HexColor("#B42318"), fontName="Helvetica-Bold")
 
     def para(text: str, style: ParagraphStyle) -> Paragraph:
@@ -151,3 +153,23 @@ def render_pdf(project_name: str, version: int, status: str, sections: list[dict
                 story += [t, Spacer(1, 6)]
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()
+
+
+# ----------------------------------------------------------------------------- Markdown
+def render_markdown(project_name: str, version: int, status: str, sections: list[dict], snapshot: dict) -> bytes:
+    lines = [
+        "# Software Requirements Specification",
+        "",
+        f"**{project_name}** — version {version} ({status})",
+        "",
+    ]
+    for banner in _banner(project_name, version, status, snapshot):
+        lines.append(f"> **{banner}**")
+    if _banner(project_name, version, status, snapshot):
+        lines.append("")
+    for sec in sections:
+        lines.append(f"## {sec['title']}")
+        lines.append("")
+        lines.append((sec.get("content") or "").strip())
+        lines.append("")
+    return "\n".join(lines).encode("utf-8")
