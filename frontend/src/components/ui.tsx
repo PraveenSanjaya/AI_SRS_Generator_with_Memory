@@ -3,12 +3,12 @@ import { useId, type ReactNode } from "react";
 import type { Loaded } from "../lib/hooks";
 
 const TONES: Record<string, string> = {
-  green: "bg-green-100 text-green-900 border-green-300",
-  amber: "bg-amber-100 text-amber-900 border-amber-300",
-  red: "bg-red-100 text-red-900 border-red-300",
-  blue: "bg-blue-100 text-blue-900 border-blue-300",
-  slate: "bg-slate-100 text-slate-800 border-slate-300",
-  purple: "bg-purple-100 text-purple-900 border-purple-300",
+  green: "bg-green-100 text-green-900 border-green-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-700/70",
+  amber: "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700/70",
+  red: "bg-red-100 text-red-900 border-red-300 dark:bg-red-950/80 dark:text-red-200 dark:border-red-700/70",
+  blue: "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/80 dark:text-blue-200 dark:border-blue-700/70",
+  slate: "bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600",
+  purple: "bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-950/80 dark:text-purple-200 dark:border-purple-700/70",
 };
 const STATUS_TONE: Record<string, string> = {
   approved: "green", processed: "green", succeeded: "green", answered: "green", active: "green", created: "green",
