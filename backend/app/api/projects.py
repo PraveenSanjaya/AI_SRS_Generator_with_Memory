@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.agents import run_project_diagnostics
 from app.api import serializers as ser
 from app.db import get_db
 from app.deps import Access, current_user, editor, owner, viewer
@@ -21,6 +22,7 @@ from app.models import (
     User,
 )
 from app.models import Conflict as ConflictRow
+from app.services import examples as exsvc
 from app.services import jobs as jobsvc
 from app.services.audit import audit
 from app.storage.base import get_storage
@@ -92,9 +94,26 @@ def list_projects(q: str = "", archived: bool = False, limit: int = Query(20, ge
     return {"items": [project_stats(db, p) for p in rows], "total": total, "limit": limit, "offset": offset}
 
 
+@router.get("/projects/examples")
+def list_example_projects(user: User = Depends(current_user)) -> dict:
+    _ = user
+    return {"items": exsvc.list_examples()}
+
+
+@router.post("/projects/examples/{slug}", status_code=201)
+def create_example_project(slug: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p = exsvc.create_or_get_example(db, user.id, slug)
+    return {**project_stats(db, p), "role": "owner"}
+
+
 @router.get("/projects/{project_id}")
 def get_project(a: Access = Depends(viewer), db: Session = Depends(get_db)) -> dict:
     return {**project_stats(db, a.project), "role": a.role}
+
+
+@router.get("/projects/{project_id}/analysis")
+def project_analysis(a: Access = Depends(viewer), db: Session = Depends(get_db)) -> dict:
+    return run_project_diagnostics(db, a.pid)
 
 
 @router.patch("/projects/{project_id}")
