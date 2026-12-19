@@ -29,18 +29,18 @@ test("full workflow: project -> notes -> clarify -> approve -> SRS -> export -> 
   await expect(page.getByRole("note")).toContainText("MOCK AI MODE");
 
   // 2-3. add a transcript and process it into candidate requirements
-  await page.getByRole("link", { name: "Sources" }).click();
+  await page.getByRole("link", { name: "Sources", exact: true }).click();
   await page.getByLabel("Source title").fill("Kickoff notes");
   await page.getByLabel("Text", { exact: true }).fill(NOTES);
   await page.getByRole("button", { name: "Add and process" }).click();
   await expect(page.getByText("Processing finished.")).toBeVisible();
-  await page.getByRole("link", { name: "Requirements" }).click();
+  await page.getByRole("link", { name: "Requirements", exact: true }).click();
   await expect(page.getByTestId("req-FR-001")).toBeVisible();
   await expect(page.getByText("double bookings").first()).toBeVisible();
   await expect(page.getByText(/Kickoff notes · line/).first()).toBeVisible(); // evidence is shown
 
   // 4. answer a clarification
-  await page.getByRole("link", { name: "Clarifications" }).click();
+  await page.getByRole("link", { name: "Clarifications", exact: true }).click();
   const q = page.getByTestId("question").filter({ hasText: "time limit" }).first();
   await expect(q).toContainText("Why it matters");
   await q.getByLabel("Your answer").fill("Customers can cancel up to 2 hours before the reservation time.");
@@ -48,13 +48,13 @@ test("full workflow: project -> notes -> clarify -> approve -> SRS -> export -> 
   await expect(page.getByText(/Recorded decision DEC-001/)).toBeVisible();
 
   // 5. approve a requirement
-  await page.getByRole("link", { name: "Requirements" }).click();
+  await page.getByRole("link", { name: "Requirements", exact: true }).click();
   const card = page.getByRole("listitem").filter({ hasText: "prevent double bookings" }).first();
   await card.getByRole("button", { name: "Approve" }).click();
   await expect(card.getByText("approved", { exact: true })).toBeVisible();
 
   // 6-7. generate SRS, edit a section, save a new version, compare
-  await page.getByRole("link", { name: "SRS versions" }).click();
+  await page.getByRole("link", { name: "SRS versions", exact: true }).click();
   await page.getByRole("button", { name: "Generate SRS draft" }).click();
   await expect(page.getByText("Draft generated.")).toBeVisible();
   await expect(page.getByText("generated with MOCK AI")).toBeVisible();
@@ -91,7 +91,7 @@ test("full workflow: project -> notes -> clarify -> approve -> SRS -> export -> 
   await other.close();
 
   // 11. issue preview and confirmed creation with the mock integration
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await page.getByRole("link", { name: "Integrations", exact: true }).click();
   await expect(page.getByText(/Mock integration/)).toBeVisible();
   await page.getByLabel("Repository (owner/name)").fill("acme/reservations");
   await page.getByRole("button", { name: "Validate and save" }).click();
