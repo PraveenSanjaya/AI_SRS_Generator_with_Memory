@@ -277,3 +277,44 @@ def approve(db: Session, v: SrsVersion, user_id: uuid.UUID, override_reason: str
           override_reason=v.override_reason, blockers=found)
     db.flush()
     return v
+
+
+def regenerate_section(db: Session, base: SrsVersion, section_key: str, user_id: uuid.UUID) -> SrsVersion:
+    valid_keys = {k for k, _ in SECTION_TITLES}
+    if section_key not in valid_keys:
+        raise BadRequest(f"Unknown section key: {section_key}")
+    doc = db.get(SrsDocument, base.srs_document_id)
+    assert doc is not None
+    prev = latest(db, doc.id)
+    assert prev is not None
+    snap = build_snapshot(db, base.project_id)
+    narrative = run_task(db, base.project_id, "generate_srs_narrative", {
+        "project": snap["project"], "actors": snap["actors"],
+        "requirement_counts": {t: sum(1 for r in snap["requirements"] if r["type"] == t) for t in
+                               ("functional", "non_functional", "interface", "data", "constraint")},
+        "decisions": snap["decisions"]}).model_dump()
+    version_no = prev.version + 1
+    fresh = render_sections(snap, narrative, version_no, "draft", _history(db, doc.id))
+    sections = []
+    for s in prev.sections:
+        item = dict(s)
+        if item["key"] == section_key:
+            item["content"] = fresh[section_key]
+            item["manual"] = False
+            item.pop("regenerated", None)
+        sections.append(item)
+    v = SrsVersion(
+        project_id=base.project_id,
+        srs_document_id=doc.id,
+        version=version_no,
+        status="draft",
+        sections=sections,
+        snapshot=snap,
+        change_note=f"Regenerated section: {section_key}",
+        created_by=user_id,
+    )
+    db.add(v)
+    audit(db, "srs.section_regenerated", base.project_id, user_id, "srs_version", v.id,
+          section=section_key, version=version_no)
+    db.flush()
+    return v
