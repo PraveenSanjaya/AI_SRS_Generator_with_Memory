@@ -1,11 +1,13 @@
 import uuid
 
+import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.base import AIError
+from app.config import get_settings
 from app.db import get_db
 from app.deps import Access, editor, viewer
 from app.errors import AppError
@@ -27,6 +29,21 @@ class PreviewIn(BaseModel):
 
 class CreateIn(PreviewIn):
     confirm: bool = False
+
+
+@router.get("/repos")
+def list_repos(a: Access = Depends(viewer)) -> dict:
+    _ = a
+    if get_tracker().name == "mock":
+        return {"mock": True, "items": ["acme/reservations", "acme/campus-clinic", "acme/swift-library"]}
+    tok = get_settings().github_token
+    if not tok:
+        return {"mock": False, "items": []}
+    r = httpx.get("https://api.github.com/user/repos?per_page=30&sort=updated",
+                  headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}, timeout=10)
+    if r.status_code != 200:
+        return {"mock": False, "items": []}
+    return {"mock": False, "items": [x["full_name"] for x in r.json() if "full_name" in x]}
 
 
 @router.get("")
