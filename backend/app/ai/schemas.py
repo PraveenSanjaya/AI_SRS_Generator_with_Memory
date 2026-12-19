@@ -86,3 +86,15 @@ class IssueDraft(BaseModel):
     title: str = Field(max_length=250)
     body: str
     labels: list[str] = []
+
+
+class ChatCitation(BaseModel):
+    source_title: str
+    location: str
+    quote: str
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    citations: list[ChatCitation] = []
+    suggested_followups: list[str] = []
