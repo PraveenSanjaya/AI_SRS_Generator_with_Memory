@@ -3,14 +3,40 @@
 @tailwind utilities;
 
 @layer base {
-  :focus-visible { @apply outline-none ring-2 ring-brand-600 ring-offset-2; }
+  body { @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-150 dark:bg-slate-950 dark:text-slate-100; }
+  :focus-visible { @apply outline-none ring-2 ring-brand-600 ring-offset-2 dark:ring-offset-slate-950; }
   button, a, input, select, textarea { @apply focus-visible:ring-2 focus-visible:ring-brand-600; }
 }
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
-  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-100; }
-  .btn-danger { @apply btn bg-red-700 text-white hover:bg-red-800; }
-  .input { @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500; }
-  .card { @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100; }
+  .btn-primary { @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 hover:shadow; }
+  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-800 shadow-sm hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-600 dark:hover:bg-slate-700; }
+  .btn-danger { @apply btn bg-red-700 text-white shadow-sm hover:bg-red-800; }
+  .input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500; }
+  .card { @apply rounded-xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900; }
+  .card-interactive { @apply card transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md dark:hover:border-brand-500; }
 }
+
+/* Global dark-mode polish for utility classes used across workspace tabs */
+.dark .bg-white { background-color: rgb(15 23 42); }
+.dark .bg-slate-50, .dark .bg-slate-50\/60, .dark .bg-slate-50\/70, .dark .bg-slate-50\/80 { background-color: rgb(30 41 59 / 0.7); }
+.dark .bg-slate-100 { background-color: rgb(30 41 59); }
+.dark .border-slate-200, .dark .border-slate-200\/90, .dark .border-slate-100, .dark .border-slate-300 { border-color: rgb(51 65 85); }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(51 65 85); }
+.dark .text-slate-900 { color: rgb(248 250 252); }
+.dark .text-slate-800 { color: rgb(226 232 240); }
+.dark .text-slate-700 { color: rgb(203 213 225); }
+.dark .text-slate-600 { color: rgb(148 163 184); }
+.dark .text-slate-500 { color: rgb(148 163 184); }
+.dark .text-brand-900 { color: rgb(191 212 255); }
+.dark .text-brand-700 { color: rgb(147 180 255); }
+.dark .bg-brand-50, .dark .bg-brand-50\/30 { background-color: rgb(30 58 138 / 0.3); }
+.dark .bg-amber-50 { background-color: rgb(120 53 15 / 0.25); }
+.dark .text-amber-900 { color: rgb(253 230 138); }
+.dark .bg-emerald-50, .dark .bg-emerald-50\/30, .dark .bg-green-50 { background-color: rgb(6 78 59 / 0.25); }
+.dark .text-emerald-800, .dark .text-emerald-700 { color: rgb(110 231 183); }
+.dark .bg-red-50 { background-color: rgb(127 29 29 / 0.25); }
+.dark .text-red-900, .dark .text-red-800, .dark .text-red-700 { color: rgb(252 165 165); }
+.dark .bg-purple-50 { background-color: rgb(88 28 135 / 0.25); }
+.dark .text-purple-900 { color: rgb(233 213 255); }
